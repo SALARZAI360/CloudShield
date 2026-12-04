@@ -1,0 +1,112 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: sis-db
+  namespace: cloudshield
+spec:
+  clusterIP: None
+  selector:
+    app: sis-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sis-db
+  namespace: cloudshield
+spec:
+  serviceName: sis-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sis-db
+  template:
+    metadata:
+      labels:
+        app: sis-db
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - name: mysql
+              containerPort: 3306
+
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: cloudshield-config
+                  key: SIS_DB_NAME
+
+            - name: MYSQL_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: cloudshield-config
+                  key: SIS_DB_USER
+
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloudshield-secrets
+                  key: SIS_DB_PASSWORD
+
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloudshield-secrets
+                  key: SIS_ROOT_PASSWORD
+
+            - name: REPORT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloudshield-secrets
+                  key: REPORT_DB_PASSWORD
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+          startupProbe:
+            tcpSocket:
+              port: 3306
+            periodSeconds: 10
+            failureThreshold: 30
+
+          readinessProbe:
+            tcpSocket:
+              port: 3306
+            periodSeconds: 5
+
+          livenessProbe:
+            tcpSocket:
+              port: 3306
+            periodSeconds: 10
+            failureThreshold: 6
+
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: sis-db-pvc
+
+        - name: db-init
+          configMap:
+            name: sis-db-init
+            defaultMode: 0755

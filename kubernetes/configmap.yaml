@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudshield-config
+  namespace: cloudshield
+data:
+  WP_DB_HOST: "wp-db:3306"
+  WP_DB_NAME: "wordpress_db"
+  WP_DB_USER: "wp_user"
+
+  SIS_DB_HOST: "sis-db"
+  SIS_DB_NAME: "sis_db"
+  SIS_DB_USER: "sis_user"
+
+  MOODLE_DB_HOST: "moodle-db"
+  MOODLE_DB_NAME: "moodle_db"
+  MOODLE_DB_USER: "moodle_user"
+
+  REPORT_DB_HOST: "sis-db"
+  REPORT_DB_NAME: "sis_db"
+  REPORT_DB_USER: "report_user"
+  REPORT_DIR: "/app/reports"

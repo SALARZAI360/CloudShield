@@ -1,0 +1,66 @@
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: wp-db-access
+  namespace: cloudshield
+spec:
+  podSelector:
+    matchLabels:
+      app: wp-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: wordpress
+      ports:
+        - protocol: TCP
+          port: 3306
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sis-db-access
+  namespace: cloudshield
+spec:
+  podSelector:
+    matchLabels:
+      app: sis-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: student-system
+        - podSelector:
+            matchLabels:
+              app: reporting
+      ports:
+        - protocol: TCP
+          port: 3306
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: moodle-db-access
+  namespace: cloudshield
+spec:
+  podSelector:
+    matchLabels:
+      app: moodle-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: moodle
+      ports:
+        - protocol: TCP
+          port: 3306
+

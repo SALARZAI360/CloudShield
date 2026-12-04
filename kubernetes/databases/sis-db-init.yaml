@@ -1,0 +1,12 @@
+{
+  "apiVersion": "v1",
+  "kind": "ConfigMap",
+  "metadata": {
+    "name": "sis-db-init",
+    "namespace": "cloudshield"
+  },
+  "data": {
+    "01-schema.sql": "USE sis_db;\nCREATE TABLE students (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL, course VARCHAR(100) NOT NULL, status ENUM('Active','Inactive') NOT NULL DEFAULT 'Active');\nINSERT INTO students(name,course,status) VALUES ('Student A','Cloud Computing','Active'),('Student B','DevOps','Active'),('Student C','Cloud Computing','Inactive');\n",
+    "02-report-user.sh": "#!/bin/sh\nset -eu\ncase \"$REPORT_DB_PASSWORD\" in *[!a-zA-Z0-9]*) echo 'Use alphanumeric reporting password'; exit 1;; esac\nmysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" <<SQL\nCREATE USER 'report_user'@'%' IDENTIFIED BY '${REPORT_DB_PASSWORD}';\nGRANT SELECT ON sis_db.students TO 'report_user'@'%';\nSQL\n"
+  }
+}

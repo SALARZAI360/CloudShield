@@ -1,0 +1,77 @@
+
+name: CloudShield CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+
+  pull_request:
+    branches:
+      - main
+      - feature/integration
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install YAML library
+        run: python3 -m pip install pyyaml
+
+      - name: Validate Kubernetes YAML
+        run: |
+          python3 - <<'PY'
+          import yaml
+          from pathlib import Path
+
+          for file in Path("kubernetes").rglob("*.yaml"):
+              for doc in yaml.safe_load_all(file.read_text()):
+                  if doc is not None:
+                      for key in ["apiVersion", "kind", "metadata"]:
+                          assert key in doc, f"{file}: Missing {key}"
+              print(f"PASS: {file}")
+          PY
+
+      - name: Build WordPress image
+        run: docker build -t cloudshield-wordpress:ci apps/wordpress
+
+      - name: Build SIS image
+        run: docker build -t cloudshield-student-system:ci apps/student-system
+
+      - name: Build Moodle image
+        run: docker build -t cloudshield-moodle:ci apps/moodle
+
+      - name: Build Reporting image
+        run: docker build -t cloudshield-reporting:ci apps/reporting
+
+      - name: Verify Docker images
+        run: docker images
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/integration'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publish Docker images to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/integration'
+        run: |
+          for app in wordpress student-system moodle reporting; do
+            IMAGE="ghcr.io/salarzai360/cloudshield-$app"
+
+            docker tag "cloudshield-$app:ci" "$IMAGE:latest"
+            docker tag "cloudshield-$app:ci" "$IMAGE:${GITHUB_SHA}"
+
+            docker push "$IMAGE:latest"
+            docker push "$IMAGE:${GITHUB_SHA}"
+          done

@@ -1,0 +1,95 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moodle
+  namespace: cloudshield
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: moodle
+  template:
+    metadata:
+      labels:
+        app: moodle
+    spec:
+      initContainers:
+        - name: initialize-moodle
+          image: cloudshield-moodle:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              if [ ! -f /mnt/web/version.php ]; then
+                cp -a /var/www/html/. /mnt/web/
+              fi
+              chown -R www-data:www-data /mnt/web /mnt/data
+          volumeMounts:
+            - name: moodle-web
+              mountPath: /mnt/web
+            - name: moodle-data
+              mountPath: /mnt/data
+
+      containers:
+        - name: moodle
+          image: cloudshield-moodle:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+          volumeMounts:
+            - name: moodle-web
+              mountPath: /var/www/html
+            - name: moodle-data
+              mountPath: /var/moodledata
+
+          startupProbe:
+            tcpSocket:
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+
+          livenessProbe:
+            tcpSocket:
+              port: 80
+            periodSeconds: 15
+
+      volumes:
+        - name: moodle-web
+          persistentVolumeClaim:
+            claimName: moodle-web-pvc
+        - name: moodle-data
+          persistentVolumeClaim:
+            claimName: moodle-data-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moodle
+  namespace: cloudshield
+spec:
+  type: ClusterIP
+  selector:
+    app: moodle
+  ports:
+    - port: 80
+      targetPort: 80
